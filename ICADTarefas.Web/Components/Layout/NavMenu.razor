@@ -1,0 +1,62 @@
+@inject AuthStateService AuthState
+@inject NavigationManager NavManager
+@inject IJSRuntime JSRuntime
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
+    <div class="container-narrow">
+        <a class="navbar-brand fw-bold fs-5" href="/tarefas">
+            <i class="bi bi-check2-square me-2"></i>ICAD Tarefas
+        </a>
+        <button class="navbar-toggler" type="button"
+                data-bs-toggle="collapse" data-bs-target="#mainNav"
+                aria-controls="mainNav" aria-expanded="false" aria-label="Menu">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="mainNav">
+            @if (AuthState.IsAuthenticated)
+            {
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                    <li class="nav-item">
+                        <NavLink class="nav-link" href="/tarefas" Match="NavLinkMatch.All">
+                            <i class="bi bi-list-task me-1"></i>Lista de Tarefas
+                        </NavLink>
+                    </li>
+                    @if (AuthState.IsAdmin)
+                    {
+                        <li class="nav-item">
+                            <NavLink class="nav-link" href="/usuarios">
+                                <i class="bi bi-people me-1"></i>Usuários
+                            </NavLink>
+                        </li>
+                    }
+                </ul>
+                <div class="d-flex align-items-center gap-3">
+                    <span class="text-white-50 small">
+                        <i class="bi bi-person-circle me-1"></i>@AuthState.FullName
+                    </span>
+                    <button class="btn btn-danger btn-sm px-3" @onclick="HandleLogout">
+                        <i class="bi bi-box-arrow-right me-1"></i>Logout
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+</nav>
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await AuthState.EnsureInitializedAsync(JSRuntime);
+        StateHasChanged();
+    }
+
+    private async Task HandleLogout()
+    {
+        AuthState.Logout();
+        await JSRuntime.InvokeVoidAsync("localStorage.removeItem", "icad_token");
+        await JSRuntime.InvokeVoidAsync("localStorage.removeItem", "icad_username");
+        await JSRuntime.InvokeVoidAsync("localStorage.removeItem", "icad_fullname");
+        NavManager.NavigateTo("/login", forceLoad: true);
+    }
+}

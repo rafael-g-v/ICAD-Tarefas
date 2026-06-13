@@ -1,0 +1,215 @@
+@page "/"
+@page "/login"
+@inject AuthService AuthSvc
+@inject AuthStateService AuthState
+@inject NavigationManager NavManager
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Login — ICAD Tarefas</PageTitle>
+
+<div class="min-vh-100 d-flex align-items-center justify-content-center login-bg">
+    <div class="card shadow-lg border-0 login-card">
+        <div class="card-header bg-primary text-white text-center py-4">
+            <i class="bi bi-check2-square" style="font-size:3rem;"></i>
+            <h3 class="mt-2 mb-0 fw-bold">ICAD Tarefas</h3>
+            <small class="opacity-75">Gerenciamento de Tarefas</small>
+        </div>
+        <div class="card-body p-0">
+            <ul class="nav nav-tabs nav-fill border-bottom-0" role="tablist">
+                <li class="nav-item">
+                    <button class="nav-link @(_tab == "login" ? "active fw-semibold" : "text-muted")"
+                            @onclick='() => SetTab("login")'>
+                        <i class="bi bi-box-arrow-in-right me-1"></i>Entrar
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link @(_tab == "register" ? "active fw-semibold" : "text-muted")"
+                            @onclick='() => SetTab("register")'>
+                        <i class="bi bi-person-plus me-1"></i>Criar Conta
+                    </button>
+                </li>
+            </ul>
+
+            <div class="p-4">
+                @if (_tab == "login")
+                {
+                    @if (!string.IsNullOrEmpty(_loginError))
+                    {
+                        <div class="alert alert-danger d-flex align-items-center py-2">
+                            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                            <span>@_loginError</span>
+                            <button type="button" class="btn-close ms-auto"
+                                    @onclick='() => _loginError = string.Empty'></button>
+                        </div>
+                    }
+                    <div class="mb-3">
+                        <label for="usr" class="form-label fw-semibold">
+                            <i class="bi bi-person me-1 text-primary"></i>Usuário
+                        </label>
+                        <input id="usr" type="text" class="form-control form-control-lg"
+                               @bind="_loginUsername" placeholder="Digite seu usuário"
+                               @onkeyup="OnLoginKeyUp" disabled="@_loading" />
+                    </div>
+                    <div class="mb-4">
+                        <label for="pwd" class="form-label fw-semibold">
+                            <i class="bi bi-lock me-1 text-primary"></i>Senha
+                        </label>
+                        <input id="pwd" type="password" class="form-control form-control-lg"
+                               @bind="_loginPassword" placeholder="Digite sua senha"
+                               @onkeyup="OnLoginKeyUp" disabled="@_loading" />
+                    </div>
+                    <button class="btn btn-primary btn-lg w-100 py-2" @onclick="HandleLogin" disabled="@_loading">
+                        @if (_loading)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                            <span>Entrando...</span>
+                        }
+                        else
+                        {
+                            <i class="bi bi-box-arrow-in-right me-2"></i><span>Entrar</span>
+                        }
+                    </button>
+                }
+                else
+                {
+                    @if (!string.IsNullOrEmpty(_regError))
+                    {
+                        <div class="alert alert-danger d-flex align-items-center py-2">
+                            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                            <span>@_regError</span>
+                            <button type="button" class="btn-close ms-auto"
+                                    @onclick='() => _regError = string.Empty'></button>
+                        </div>
+                    }
+                    @if (!string.IsNullOrEmpty(_regSuccess))
+                    {
+                        <div class="alert alert-success d-flex align-items-center py-2">
+                            <i class="bi bi-check-circle-fill me-2"></i>
+                            <span>@_regSuccess</span>
+                        </div>
+                    }
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">
+                            <i class="bi bi-person me-1 text-primary"></i>Usuário (login)
+                        </label>
+                        <input type="text" class="form-control form-control-lg"
+                               @bind="_regUsername" placeholder="nome.sobrenome" maxlength="50"
+                               disabled="@_loading" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">
+                            <i class="bi bi-card-text me-1 text-primary"></i>Nome Completo
+                        </label>
+                        <input type="text" class="form-control form-control-lg"
+                               @bind="_regFullName" placeholder="Nome Sobrenome" maxlength="100"
+                               disabled="@_loading" />
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold">
+                            <i class="bi bi-lock me-1 text-primary"></i>Senha
+                        </label>
+                        <input type="password" class="form-control form-control-lg"
+                               @bind="_regPassword" placeholder="Mínimo 6 caracteres"
+                               disabled="@_loading" />
+                    </div>
+                    <button class="btn btn-success btn-lg w-100 py-2" @onclick="HandleRegister" disabled="@_loading">
+                        @if (_loading)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                            <span>Criando conta...</span>
+                        }
+                        else
+                        {
+                            <i class="bi bi-person-check me-2"></i><span>Criar Conta</span>
+                        }
+                    </button>
+                }
+            </div>
+        </div>
+        <div class="card-footer text-center text-muted py-3 small bg-light">
+            ICAD &copy; 2026
+        </div>
+    </div>
+</div>
+
+@code {
+    private string _tab = "login";
+
+    private string _loginUsername = string.Empty;
+    private string _loginPassword = string.Empty;
+    private string _loginError    = string.Empty;
+
+    private string _regUsername = string.Empty;
+    private string _regFullName = string.Empty;
+    private string _regPassword = string.Empty;
+    private string _regError    = string.Empty;
+    private string _regSuccess  = string.Empty;
+
+    private bool _loading = false;
+
+    private void SetTab(string tab)
+    {
+        _tab = tab;
+        _loginError = _regError = _regSuccess = string.Empty;
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && AuthState.IsAuthenticated)
+        {
+            NavManager.NavigateTo("/tarefas");
+        }
+        return Task.CompletedTask;
+    }
+
+    private async Task OnLoginKeyUp(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !_loading) await HandleLogin();
+    }
+
+    private async Task HandleLogin()
+    {
+        if (string.IsNullOrWhiteSpace(_loginUsername) || string.IsNullOrWhiteSpace(_loginPassword))
+        { _loginError = "Por favor, preencha usuário e senha."; return; }
+
+        _loading = true; _loginError = string.Empty; StateHasChanged();
+        try
+        {
+            var result = await AuthSvc.LoginAsync(_loginUsername.Trim(), _loginPassword);
+            if (result is not null)
+            {
+                AuthState.SetAuth(result.Token, result.Username, result.FullName);
+                await JSRuntime.InvokeVoidAsync("localStorage.setItem", "icad_token",    result.Token);
+                await JSRuntime.InvokeVoidAsync("localStorage.setItem", "icad_username", result.Username);
+                await JSRuntime.InvokeVoidAsync("localStorage.setItem", "icad_fullname", result.FullName);
+                NavManager.NavigateTo("/tarefas");
+            }
+            else { _loginError = "Usuário ou senha inválidos."; }
+        }
+        catch { _loginError = "Erro ao conectar com o servidor. Verifique se a API está em execução."; }
+        finally { _loading = false; StateHasChanged(); }
+    }
+
+    private async Task HandleRegister()
+    {
+        _regError = _regSuccess = string.Empty;
+        if (string.IsNullOrWhiteSpace(_regUsername)) { _regError = "O usuário é obrigatório."; return; }
+        if (string.IsNullOrWhiteSpace(_regFullName)) { _regError = "O nome completo é obrigatório."; return; }
+        if (string.IsNullOrWhiteSpace(_regPassword)) { _regError = "A senha é obrigatória."; return; }
+        if (_regPassword.Length < 6)                  { _regError = "A senha deve ter ao menos 6 caracteres."; return; }
+
+        _loading = true; StateHasChanged();
+        try
+        {
+            var (success, error) = await AuthSvc.RegisterAsync(_regUsername.Trim(), _regFullName.Trim(), _regPassword);
+            if (success)
+            {
+                _regSuccess  = "Conta criada com sucesso! Faça login para continuar.";
+                _regUsername = _regFullName = _regPassword = string.Empty;
+            }
+            else { _regError = error ?? "Erro ao criar conta."; }
+        }
+        catch { _regError = "Erro ao conectar com o servidor."; }
+        finally { _loading = false; StateHasChanged(); }
+    }
+}

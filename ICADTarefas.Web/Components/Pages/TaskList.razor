@@ -1,0 +1,192 @@
+@page "/tarefas"
+@inject TaskApiService TaskSvc
+@inject AuthStateService AuthState
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Lista de Tarefas — ICAD Tarefas</PageTitle>
+
+<AuthGuard>
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h2 class="fw-bold mb-0">
+            <i class="bi bi-list-task me-2 text-primary"></i>Lista de Tarefas
+        </h2>
+        <a href="/nova-tarefa" class="btn btn-success btn-sm px-3">
+            <i class="bi bi-plus-circle me-1"></i>Nova Tarefa
+        </a>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body py-2">
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-white border-end-0">
+                    <i class="bi bi-search text-muted"></i>
+                </span>
+                <input type="text"
+                       class="form-control border-start-0 ps-0"
+                       placeholder="Pesquisar por título..."
+                       value="@_searchTerm"
+                       @oninput="OnSearchInput" />
+                @if (!string.IsNullOrEmpty(_searchTerm))
+                {
+                    <button class="btn btn-outline-secondary btn-sm" @onclick="ClearSearch">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+
+    @if (_loading)
+    {
+        <div class="d-flex justify-content-center p-5">
+            <div class="spinner-border text-primary" role="status"></div>
+        </div>
+    }
+    else if (!_tasks.Any())
+    {
+        <div class="alert alert-info d-flex align-items-center">
+            <i class="bi bi-info-circle-fill fs-5 me-2"></i>
+            <div>
+                @if (string.IsNullOrEmpty(_searchTerm))
+                { <span>Nenhuma tarefa cadastrada. <a href="/nova-tarefa" class="alert-link">Adicione a primeira!</a></span> }
+                else
+                { <span>Nenhum resultado para "<strong>@_searchTerm</strong>".</span> }
+            </div>
+        </div>
+    }
+    else
+    {
+        <p class="text-muted small mb-2">
+            <span class="badge bg-secondary me-1">@_tasks.Count</span>tarefa(s)
+            @if (!string.IsNullOrEmpty(_searchTerm))
+            { <span> para "<strong>@_searchTerm</strong>"</span> }
+        </p>
+
+        <div class="accordion" id="accordionTarefas">
+            @foreach (var task in _tasks)
+            {
+                <div class="accordion-item mb-2 task-card @(task.IsCompleted ? "task-concluida" : "")">
+                    <div class="accordion-header">
+                        <div class="d-flex align-items-center px-3 py-2 gap-2">
+                            <div @onclick:stopPropagation="true">
+                                <input class="form-check-input task-check" type="checkbox"
+                                       checked="@task.IsCompleted"
+                                       @onchange="() => HandleToggle(task)"
+                                       title="@(task.IsCompleted ? "Marcar como pendente" : "Marcar como concluída")" />
+                            </div>
+                            <button class="accordion-button collapsed p-0 shadow-none bg-transparent border-0 flex-grow-1 text-start @(task.IsCompleted ? "text-decoration-line-through text-muted" : "fw-semibold")"
+                                    type="button"
+                                    data-bs-toggle="collapse"
+                                    data-bs-target="#corpo_@task.Id"
+                                    aria-expanded="false">
+                                @task.Title
+                            </button>
+                            <span class="badge rounded-pill @GetDiffClass(task.Difficulty) flex-shrink-0">
+                                @task.Difficulty
+                            </span>
+                        </div>
+                    </div>
+                    <div id="corpo_@task.Id" class="accordion-collapse collapse"
+                         data-bs-parent="#accordionTarefas">
+                        <div class="accordion-body pt-0 pb-3 px-4">
+                            <hr class="mt-0 mb-3" />
+                            <div class="row g-3">
+                                <div class="col-md-8">
+                                    <p class="mb-2">
+                                        <strong><i class="bi bi-text-paragraph me-1"></i>Descrição:</strong><br />
+                                        <span class="text-muted">@(string.IsNullOrWhiteSpace(task.Description) ? "Sem descrição." : task.Description)</span>
+                                    </p>
+                                    <p class="mb-2">
+                                        <strong><i class="bi bi-person me-1"></i>Responsável:</strong>
+                                        <span class="ms-1">@task.ResponsibleUserName</span>
+                                    </p>
+                                    <p class="mb-2">
+                                        <strong><i class="bi bi-calendar-event me-1"></i>Entrega:</strong>
+                                        <span class="ms-1 @(task.DueDate < DateTime.Today && !task.IsCompleted ? "text-danger fw-semibold" : "")">
+                                            @task.DueDate.ToString("dd/MM/yyyy")
+                                        </span>
+                                        @if (task.DueDate < DateTime.Today && !task.IsCompleted)
+                                        { <span class="badge bg-danger ms-1">Atrasada</span> }
+                                    </p>
+                                    <p class="mb-0">
+                                        <strong><i class="bi bi-check-circle me-1"></i>Status:</strong>
+                                        @if (task.IsCompleted)
+                                        { <span class="badge bg-success ms-1">✓ Concluída</span> }
+                                        else
+                                        { <span class="badge bg-warning text-dark ms-1">⏳ Pendente</span> }
+                                    </p>
+                                </div>
+                                <div class="col-md-4 d-flex flex-column gap-2">
+                                    <a href="/editar-tarefa/@task.Id" class="btn btn-warning btn-sm">
+                                        <i class="bi bi-pencil-square me-1"></i>Editar
+                                    </a>
+                                    <button class="btn btn-danger btn-sm"
+                                            @onclick="() => HandleDelete(task.Id)"
+                                            @onclick:stopPropagation="true">
+                                        <i class="bi bi-trash me-1"></i>Excluir
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</AuthGuard>
+
+@code {
+    private List<TaskModel>       _tasks      = new();
+    private bool                  _loading    = true;
+    private string                _searchTerm = string.Empty;
+    private System.Timers.Timer?  _debounce;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await AuthState.EnsureInitializedAsync(JSRuntime);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true; StateHasChanged();
+        try { _tasks = await TaskSvc.GetTasksAsync(string.IsNullOrWhiteSpace(_searchTerm) ? null : _searchTerm); }
+        catch { _tasks = new(); }
+        finally { _loading = false; StateHasChanged(); }
+    }
+
+    private async Task OnSearchInput(ChangeEventArgs e)
+    {
+        _searchTerm = e.Value?.ToString() ?? string.Empty;
+        _debounce?.Dispose();
+        _debounce = new System.Timers.Timer(400);
+        _debounce.Elapsed += async (_, __) => { _debounce?.Dispose(); await InvokeAsync(LoadAsync); };
+        _debounce.AutoReset = false;
+        _debounce.Start();
+    }
+
+    private async Task ClearSearch() { _searchTerm = string.Empty; await LoadAsync(); }
+
+    private async Task HandleToggle(TaskModel task)
+    {
+        try { await TaskSvc.ToggleTaskAsync(task.Id); task.IsCompleted = !task.IsCompleted; StateHasChanged(); }
+        catch { }
+    }
+
+    private async Task HandleDelete(int id)
+    {
+        var ok = await JSRuntime.InvokeAsync<bool>("confirm", "Excluir esta tarefa? Essa ação não pode ser desfeita.");
+        if (!ok) return;
+        try { await TaskSvc.DeleteTaskAsync(id); _tasks.RemoveAll(t => t.Id == id); StateHasChanged(); }
+        catch { }
+    }
+
+    private static string GetDiffClass(string d) => d.ToLowerInvariant() switch
+    {
+        "fácil" or "facil"     => "bg-success",
+        "médio" or "medio"     => "bg-warning text-dark",
+        "difícil" or "dificil" => "bg-danger",
+        _                      => "bg-secondary"
+    };
+}
